@@ -100,6 +100,13 @@ struct VoiceSectionView: View {
                         .accessibilityIdentifier("config-page.\(page.key)")
                 }
             }
+            // [voice-surfaces] The order of the bots Talk to Bot, the voice screen and the Apple Watch offer.
+            if (router.services as? AppModel)?.botStore != nil, router.services.account?.isOpenClaw != true {
+                Section {
+                    NavRow(title: "Voice Bots", systemImage: "person.wave.2") { VoiceBotsScreens.open(router: router) }
+                        .accessibilityIdentifier("settings.voice-bots")
+                }
+            }
             if let client = (router.services as? AppModel)?.client {
                 Section {
                     NavRow(title: "Phone Calls (Beta)", systemImage: "phone") {

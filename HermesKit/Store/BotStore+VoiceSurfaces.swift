@@ -61,4 +61,36 @@ extension BotStore {
     func voiceProfiles(on surface: VoiceSurface) -> [RosterProfile] {
         VoiceRoster.profiles(profiles, on: surface)
     }
+
+    /// Bot Info's "Show in Voice" / "Show on Apple Watch".
+    func setVoiceSurface(_ surface: VoiceSurface, shown: Bool, for name: String) async throws {
+        try await writeVoiceSurfaces(name) { $0.setting(surface, shown: shown) }
+    }
+
+    /// Settings › Voice › Voice Bots after a drag: `names` top first. Only the bots whose place changed are written,
+    /// one at a time; the first that can't be saved stops the rest.
+    func saveVoiceOrder(_ names: [String]) async throws {
+        let changed = VoiceRoster.reordered(profiles, names: names)
+        for (index, name) in names.enumerated() where changed[name] != nil {
+            try await writeVoiceSurfaces(name) { $0.ordered(index) }
+        }
+    }
+
+    /// One change applied to the bot's record as the gateway has it. Someone else wrote first: the roster is read again
+    /// and the change is applied to what it holds now, once. A second conflict is the caller's to show.
+    private func writeVoiceSurfaces(_ name: String, change: (VoiceSurfaces) -> VoiceSurfaces) async throws {
+        for attempt in 0..<2 {
+            guard let row = profile(named: name) else { throw VoiceSurfacesSaveError.failed(BotWriteError.notSavedReason) }
+            let current = row.voiceSurfaces
+            let next = change(current)
+            if next == current { return }
+            do {
+                _ = try await saveVoiceSurfaces(name: name, choice: next, revision: row.uiMetaRevision(VoiceSurfaces.key))
+                return
+            } catch VoiceSurfacesSaveError.conflict where attempt == 0 {
+                AppLog.note("bots", "save voice surfaces: conflict, reading the roster again")
+                await refresh()
+            }
+        }
+    }
 }

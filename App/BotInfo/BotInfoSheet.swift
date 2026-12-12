@@ -386,6 +386,27 @@ final class BotInfoModel {
 
     var talkAvailable: Bool { !isOpenClaw && BotMenuHooks.providers[.talk] != nil }
 
+    // [voice-surfaces] Where this bot is offered for voice: Talk to Bot and the voice screen on this iPhone, and the
+    // Apple Watch. Kept on the gateway (`ui_meta['hq-voice']`), so it follows every device signed in to it.
+    /// The choice shown while its write is out (nil: what the roster holds).
+    var voicePending: VoiceSurfaces?
+    var voiceStore: BotStore? { (services as? AppModel)?.botStore }
+    var voiceSurfaces: VoiceSurfaces { voicePending ?? voiceStore?.profile(named: botId)?.voiceSurfaces ?? .defaults }
+    var voiceSurfacesAvailable: Bool { talkAvailable && voiceStore != nil }
+    /// The Watch switch shows once HQ is on a paired Watch, and for a bot already on it (so it can be turned off).
+    var watchSwitchShown: Bool { WatchRelay.shared.watchAppInstalled || voiceSurfaces.shows(on: .watch) }
+
+    func setVoice(_ surface: VoiceSurface, shown: Bool) {
+        guard let store = voiceStore else { return }
+        let bot = self.bot
+        Haptics.play(.selection)
+        voicePending = voiceSurfaces.setting(surface, shown: shown)
+        run("Couldn’t Save \(bot.name)", action: "voice surface", {
+            defer { self.voicePending = nil }
+            try await store.setVoiceSurface(surface, shown: shown, for: bot.id)
+        })
+    }
+
     // [screen] The Screen tile (docs/spec/3x-screen.md §6.1): never disabled offline, the Screen explains itself.
     var screenAvailable: Bool { !isOpenClaw && BotMenuHooks.providers[.screen] != nil }
     var screenSymbol: String { ScreenHooks.kind(bot) == .screenshots ? "photo.on.rectangle" : "display" }
@@ -906,13 +927,30 @@ struct BotInfoSettingsTab: View {
         } }
 
         // [bot voices] Owner 2026-11-21: this bot's own voice ("choose a voice for each bot").
-        if model.modelPagesAvailable {
+        if model.modelPagesAvailable || model.voiceSurfacesAvailable {
             Section {
-                ValueRow(title: "Voice", value: model.voiceValue) { model.openVoice() }
-                    .accessibilityIdentifier("bot-info.voice")
-                    .disabled(!model.online)
+                if model.modelPagesAvailable {
+                    ValueRow(title: "Voice", value: model.voiceValue) { model.openVoice() }
+                        .accessibilityIdentifier("bot-info.voice")
+                        .disabled(!model.online)
+                }
+                // [voice-surfaces] Which voice surfaces offer this bot.
+                if model.voiceSurfacesAvailable {
+                    Toggle("Show in Voice", isOn: Binding(get: { model.voiceSurfaces.shows(on: .phone) },
+                                                          set: { model.setVoice(.phone, shown: $0) }))
+                        .accessibilityIdentifier("bot-info.voice-phone")
+                        .disabled(!model.online)
+                    if model.watchSwitchShown {
+                        Toggle("Show on Apple Watch", isOn: Binding(get: { model.voiceSurfaces.shows(on: .watch) },
+                                                                    set: { model.setVoice(.watch, shown: $0) }))
+                            .accessibilityIdentifier("bot-info.voice-watch")
+                            .disabled(!model.online)
+                    }
+                }
             } header: { HQSectionLabel {
                 Text("Talk")
+            } } footer: { HQSectionFooter {
+                if model.voiceSurfacesAvailable { Text("Bots in Voice are offered by Talk to Bot and on the voice screen.") }
             } }
         }
 
