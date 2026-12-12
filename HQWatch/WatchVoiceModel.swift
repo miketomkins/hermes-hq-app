@@ -265,10 +265,8 @@ nonisolated struct WatchPlaybackQueue {
 
 extension WatchVoiceModel: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: (any Error)?) {
-        let context = session.receivedApplicationContext
-        Task { @MainActor in
-            if let list = WatchAgentList(context: context) { self.agentsArrived(list) }
-        }
+        guard let list = WatchAgentList(context: session.receivedApplicationContext) else { return }
+        Task { @MainActor in self.agentsArrived(list) }
     }
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
