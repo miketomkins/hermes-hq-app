@@ -55,6 +55,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         NotificationHub.shared.install()
         HQAccessibility.start()                        // [a11y] one source for the accessibility settings
         TalkActivity.shared.launched()                 // [talk-background] Lock Screen buttons; a killed run's activity goes
+        WatchRelay.shared.activate()                   // [voice-surfaces] Apple Watch turns, before a Watch's wake-up message lands
         LogUploader.shared.collectCrashRecords()       // …sent to the owner's computer once a gateway is there (LogUploader.swift)
         MemoryTrim.install()                           // [diagnostics] one path for giving memory back (warning, background)
         HangWatch.install()                            // [diagnostics] the performance log's stall source
@@ -410,6 +411,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         }
         // [shortcut-new-chat] <scheme>://new-chat?bot=…&project=… and <scheme>://talk?bot=… (external URL guards apply).
         if NewChatRouter.handle(url) { return }
+        if VoiceScreenRouter.handle(url) { return }    // [voice-surfaces] <scheme>://voice
         // [live] <scheme>://job/<owner|id>: a job's Lock Screen progress opens its page in Jobs.
         // On a cold launch (tabs not up yet), queue the key so `showApp` drains it once the tabs show.
         if case .other(kind: "job", let key, _)? = DeepLink.parse(url, scheme: AppIdentity.current.urlScheme), !key.isEmpty {

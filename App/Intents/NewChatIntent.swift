@@ -107,6 +107,11 @@ struct TalkToBotIntent: AppIntent {
             target = bot
         } else if let fallback = ShortcutDefaultBot.resolved() {
             target = VoiceNoteBot(fallback)
+        } else if let voice = VoiceTalkBots.offer(), voice.count > 1 {
+            // [voice-surfaces] Asked each time: the bots chosen for voice, in their order.
+            target = try await $bot.requestDisambiguation(among: voice, dialog: "Which bot?")
+        } else if let only = VoiceTalkBots.offer()?.first {
+            target = only
         } else {
             target = try await $bot.requestValue("Which bot?")
         }
@@ -118,6 +123,16 @@ struct TalkToBotIntent: AppIntent {
         Task { @MainActor in await NewChatRouter.talk(profile) }
         AppLog.note("intents", "Talk to Bot shortcut: queued")
         return .result()
+    }
+}
+
+/// [voice-surfaces] Who Talk to Bot offers when it asks: the voice bots on this iPhone, in Voice Bots' order. Nil when
+/// no voice choice has reached this iPhone yet (the system's own picker asks then, as before).
+nonisolated enum VoiceTalkBots {
+    static func offer() -> [VoiceNoteBot]? {
+        guard let phone = VoicePhoneBots.profiles() else { return nil }
+        let bots = VoicePhoneBots.ordered(VoiceBotCatalog.bots(), phone: phone).map(VoiceNoteBot.init)
+        return bots.isEmpty ? nil : bots
     }
 }
 
