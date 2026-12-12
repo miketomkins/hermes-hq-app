@@ -75,7 +75,7 @@ nonisolated struct VoiceSurfaces: Sendable, Hashable {
     }
 }
 
-extension RosterProfile {
+nonisolated extension RosterProfile {
     /// This bot's voice-surface choice (the defaults when the gateway holds none).
     var voiceSurfaces: VoiceSurfaces { VoiceSurfaces(json: uiMeta[VoiceSurfaces.key]) }
 }
