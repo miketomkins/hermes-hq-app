@@ -79,6 +79,7 @@ extension AppModel {
     func shareLeaving() {
         ShareRosterWriter.shared.clear()
         AskRoster.clear()                       // [ask-bot]
+        voiceSurfacesLeaving()                  // [voice-surfaces] the voice bots and the Watch's list go too
         TileWidgetWriter.shared.signedOut()     // [tile-widgets] nothing of the account stays where the widgets read
         TasksWidgetWriter.shared.signedOutAsync()   // [tasks-widget]
     }

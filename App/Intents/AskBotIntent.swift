@@ -100,11 +100,11 @@ struct AskBotIntent: AppIntent {
     /// intent's road, and a Quick Actions Send a Message tile's with Open the Chat off (I22, no wait). A failure is in a
     /// shortcut's words (`AskBotError`).
     static func send(profile: String, name: String, message: String, attachments: [ShareAttachment] = [],
-                     wait: Bool) async throws -> (target: ShareBot, result: ShareResult) {
+                     wait: Bool, replyWait: Double = Self.replyWait) async throws -> (target: ShareBot, result: ShareResult) {
         let roster = AskRoster.read()
         guard let target = roster?.bots.first(where: { $0.profile == profile }) else { throw AskBotError.words(.noRoster, bot: name) }
         let request = ShareRequest(bot: target, message: message, attachments: attachments,
-                                   limit: roster?.limitBytes ?? ShareRules.defaultLimitBytes, replyWait: wait ? Self.replyWait : 0)
+                                   limit: roster?.limitBytes ?? ShareRules.defaultLimitBytes, replyWait: wait ? replyWait : 0)
         let sent = await Result.of { try await ShareSender().send(request, roster: roster) }
         switch sent {
         case .success(let result):

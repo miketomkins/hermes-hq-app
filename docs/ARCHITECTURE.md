@@ -450,3 +450,33 @@ merged here; their reports and the merge log are in `docs/m2-stream-reports.md`.
   find WidgetKit's budget), `-HQPagesPinPages YES` (pins the fixture's pages as tiles), `-HQDebugTileWidgetsOff YES`.
 - Tests: `Tests/Widgets/` (Swift Testing; Keychain items under `WidgetVault.testPrefix`); `UITests/widgets/` drives
   the real Home Screen (Edit › Add Widget › Hermes HQ, Edit Widget, a tap) against the pages fixture with kit tiles.
+
+## Voice surfaces and HQ on Apple Watch (voice-surfaces)
+
+- **The choice** is per bot, on the gateway: `ui_meta['hq-voice'] = {"surfaces": ["phone", "watch"], "order": n}`
+  (`HermesKit/Model/VoiceSurfaces.swift`), written with compare-and-swap through `profiles.configure`
+  (`BotStore+VoiceSurfaces.swift`: `setVoiceSurface`, `saveVoiceOrder`; a conflict reads the roster again and applies
+  the change once more, a second conflict is shown). No record = shown on the iPhone, not on the Watch, so nothing
+  changes for anyone who never touches it. Unknown keys in the record are kept.
+- **Where it is set:** Bot Info › Settings › Talk ("Show in Voice", and "Show on Apple Watch" once HQ is on a paired
+  Watch or the bot is already on it) and Settings › Voice › Voice Bots (drag to order, `App/Settings/Voice/VoiceBotsPage.swift`).
+- **The iPhone's voice surfaces:** `AppModel.voiceSurfacesChanged` (every roster rebuild) writes the voice bots for the
+  intents (`HermesKit/Intents/VoicePhoneBots.swift`, `hqn.voice.phoneBots`). Talk to Bot, run with no bot and no
+  default bot, offers them in order (one voice bot: it starts at once). The voice screen (`App/Voice/VoiceScreen.swift`)
+  shows them as large tiles; a tap is Talk to Bot’s road (`NewChatRouter.talk`). Ways in: the Open Voice action
+  (Action Button, Siri, Spotlight) and `<scheme>://voice`. No Control Center control, as with Favorites.
+- **HQ on Apple Watch** (`HQWatch/`, watchOS 26; embedded only with `HQ_WATCH=YES`, `project-watch.yml`, so a build
+  without it needs no new App ID). The Watch never reaches Hermes (no general WebSockets on watchOS, TN3135; no
+  Tailscale). `WatchShared/WatchVoiceProtocol.swift` is compiled into both apps: the iPhone pushes the Watch's bots with
+  `updateApplicationContext` (`WatchAgentList`), and the Watch sends each turn with `sendMessageData`
+  (`WatchVoiceMessage`: `startTurn`, `audio` chunks ≤ 48 KB, `interrupt`; back: `heard`, `replyText`, `replyAudio`
+  clips in parts, `turnDone`, `error`). watchOS has no speech-to-text API for apps, so the Watch always sends its
+  audio (AAC, 16 kHz mono) and the gateway hears it.
+- **The iPhone's relay** (`App/Watch/WatchRelay.swift`, `HermesKit/Watch/WatchTurnRelay.swift`): one turn at a time,
+  under a background task, on Ask Bot's road (`LiveWatchTurnServices`: `ShareSender` with the Keychain's sign-in and
+  `AskRoster`'s Bot Chat), so it works when a Watch message launches the app in the background with no window. Speech
+  to text and text to speech are the gateway's (`/api/audio/transcribe`, `/api/audio/speak`, the bot's own profile).
+  The message lands in the bot's Bot Chat, so the turn shows in the app; a reply that outlasts 90 s ends on the Watch
+  with "still working" and arrives in the chat as usual. Talk's own wire behaviour is untouched.
+- Tests: `Tests/VoiceSurfacesTests.swift` (record, roster, CAS writes and the conflict retry against `MetaGateway`),
+  `Tests/Watch/WatchRelayTests.swift` (messages, chunks, clip plan, the relay with fake services, the intents' list).

@@ -1248,6 +1248,7 @@ final class AppModel: AppServices {
         refreshOpenChatIdentities()
         presence?.botsChanged()                       // [presence] a bot came, went or was renamed: its browser line follows
         groupsHub.rosterChanged()                     // [groups] membership and the mirror ride on the roster
+        voiceSurfacesChanged()                        // [voice-surfaces] Talk to Bot's bots and the Apple Watch's follow
         syncHub.rosterChanged()                       // [sync] another device's pins, orders and settings ride on it too
         onBotsChange?()
         onLaunchListsChange?()                        // [restore]

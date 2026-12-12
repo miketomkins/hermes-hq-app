@@ -11,6 +11,9 @@ include:
   # Internal TestFlight and simulator builds stay universal.
   - path: project-appstore.yml
     enable: ${HQ_APP_STORE}
+  # [voice-surfaces] HQ on Apple Watch: HQ_WATCH=YES scripts/build.sh (or HQ_WATCH=YES for xcodegen) embeds the Watch app.
+  - path: project-watch.yml
+    enable: ${HQ_WATCH}
 options:
   bundleIdPrefix: com.charlesmcdowell
   deploymentTarget:
@@ -141,6 +144,7 @@ targets:
       - TalkActivityKit     # [talk-background] the Live Activity's state and buttons (the widget extension draws it)
       - LiveKit             # [live] a reply's or a job's Live Activity (the same widget extension draws it)
       - HomeWidgetsKit      # [tile-widgets] the Home Screen widgets' store, links and settings (the same extension draws them)
+      - WatchShared         # [voice-surfaces] what the iPhone and the Apple Watch app say to each other
     dependencies:
       - package: Markdown
       - package: WallpaperArt   # [backdrop]
