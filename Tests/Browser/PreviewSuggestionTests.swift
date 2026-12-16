@@ -63,6 +63,30 @@ struct PreviewSuggestionTests {
         }
     }
 
+    /// A browser's DevTools endpoints are controls, not pages. Docs or scripts that print one (`curl -X PUT
+    /// "http://127.0.0.1:9222/json/new?https://…"`) must not turn into a chip that says the bot opened it.
+    @Test func browserControlEndpointsAreNotPages() {
+        let output = """
+        curl -s -X PUT "http://127.0.0.1:9222/json/new?https://example.com/page"
+        curl -s http://localhost:9222/json/activate/ABC123
+        curl -s http://127.0.0.1:9222/json/list
+        curl -s http://[::1]:9222/json
+        ws://127.0.0.1:9222/devtools/browser/abc-123
+        http://127.0.0.1:9222/devtools/inspector.html?ws=127.0.0.1:9222/devtools/page/abc
+        Local: http://localhost:5173/
+        """
+        for tool in ["terminal", "execute_code"] {
+            #expect(detail(tool, result: ["stdout": .string(output), "exit_code": 0]).previewSuggestions
+                    == [.web("http://localhost:5173/")])
+        }
+        #expect(detail("dev_server", result: ["url": "http://127.0.0.1:9222/json/version"]).previewSuggestions.isEmpty)
+        // Only the endpoint paths are controls: the port and look-alike paths stay previewable.
+        let pages = "http://127.0.0.1:9222/ http://localhost:3000/json-viewer/ http://localhost:3000/api/json/x"
+        #expect(detail(result: ["stdout": .string(pages)]).previewSuggestions.map(\.target) == [
+            "http://127.0.0.1:9222/", "http://localhost:3000/json-viewer/", "http://localhost:3000/api/json/x",
+        ])
+    }
+
     @Test func htmlFilesResolveInsideChatFolder() {
         let fromWrite = detail("write_file", args: ["path": "./dist/My Page.html"], result: ["success": true])
         let fromPatch = detail("patch", result: ["success": true], diff: "--- a/start.htm\n+++ b/start.htm\n+hello")

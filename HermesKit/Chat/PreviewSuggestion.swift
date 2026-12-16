@@ -33,7 +33,8 @@ nonisolated enum PreviewSuggestion: Equatable, Hashable, Sendable {
             switch url.scheme?.lowercased() {
             case "http", "https":
                 guard let host = url.host?.lowercased(), !host.contains("%"), LinkTargets.isLoopback(host: host),
-                      (1...65535).contains(url.port ?? 80), !text.contains(where: \.isWhitespace) else { return nil }
+                      (1...65535).contains(url.port ?? 80), !text.contains(where: \.isWhitespace),
+                      !isBrowserControl(url.path) else { return nil }
                 url.host = host
                 url.scheme = url.scheme?.lowercased()
                 if url.path.isEmpty { url.path = "/" }
@@ -48,6 +49,13 @@ nonisolated enum PreviewSuggestion: Equatable, Hashable, Sendable {
         guard !path.hasPrefix("//"), !path.contains(":"), !path.contains("\\"),
               ["html", "htm"].contains((path as NSString).pathExtension.lowercased()) else { return nil }
         return .html(path)
+    }
+
+    /// A browser's DevTools endpoints (`/json/new?…`, `/json/list`, `/devtools/…`) control the browser; they aren't
+    /// pages. Scripts and docs that drive a local browser print them, and offering one reads as if the bot opened it.
+    private static func isBrowserControl(_ path: String) -> Bool {
+        let path = path.lowercased()
+        return path == "/json" || path.hasPrefix("/json/") || path.hasPrefix("/devtools/")
     }
 
     /// Resolve relative filenames in the chat's folder, never in HQ's own process working directory.
