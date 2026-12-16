@@ -99,6 +99,20 @@ struct PreviewSuggestionTests {
         #expect(PreviewSuggestion.recent(in: [message], folder: nil) { _, call in results[call] } == [.html("/tmp/my page.htm")])
     }
 
+    /// A phone can't open a page on the bot's computer (`PreviewTarget` makes every loopback address unreachable
+    /// there), so it offers no web chips at all. Files still come through.
+    @Test func devicesThatCantReachLoopbackOfferNoWebPages() {
+        let results = [
+            "1": detail(result: ["stdout": "Local: http://localhost:5173/", "exit_code": 0]),
+            "2": detail(result: ["preview": "file:///tmp/report.html"]),
+        ]
+        let message = row(["1", "2"])
+        let everywhere = PreviewSuggestion.recent(in: [message], folder: nil) { _, call in results[call] }
+        #expect(everywhere == [.html("/tmp/report.html"), .web("http://localhost:5173/")])
+        let phone = PreviewSuggestion.recent(in: [message], folder: nil, webPages: false) { _, call in results[call] }
+        #expect(phone == [.html("/tmp/report.html")])
+    }
+
     private func row(_ calls: [String], role: ChatMessage.Role = .assistant) -> ChatMessage {
         ChatMessage(id: "sample", role: role, parts: calls.map { id in
             .tool(ToolCall(id: id, name: "terminal", title: "Test", argsText: nil, summary: nil,

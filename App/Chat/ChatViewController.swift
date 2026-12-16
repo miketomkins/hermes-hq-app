@@ -6579,7 +6579,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         let owner = details?.layoutScope ?? scope
         previewFolder = (session as? ChatSessionMoreActions)?.workingDirectory
-        let items = PreviewSuggestion.recent(in: session.messages, folder: previewFolder, detail: source.toolDetail)
+        let items = PreviewSuggestion.recent(in: session.messages, folder: previewFolder, webPages: DeviceWord.isMac,
+                                             detail: source.toolDetail)
         guard items != previewCandidates || previewScope != owner else { return }
         previewCandidates = items
         previewScope = owner

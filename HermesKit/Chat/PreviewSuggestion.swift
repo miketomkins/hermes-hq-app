@@ -113,13 +113,16 @@ nonisolated enum PreviewSuggestion: Equatable, Hashable, Sendable {
     }
 
     /// Most recent first. A short recent window keeps both a cache replacement and a long live turn bounded.
-    static func recent(in messages: [ChatMessage], folder: String?,
+    /// `webPages` is false where a page on the bot's computer can't be opened (iPhone and iPad): every web suggestion
+    /// is a loopback address, so there it would only lead to the "can't be shown" notice.
+    static func recent(in messages: [ChatMessage], folder: String?, webPages: Bool = true,
                        detail: (String, String) -> ToolDetail?) -> [Self] {
         var items = [Self]()
         for message in messages.suffix(64).reversed() where message.role == .assistant {
             for case .tool(let call) in message.parts.reversed() where call.state == .done && call.outputRisk == nil {
                 guard let output = detail(message.id, call.id), !output.failed else { continue }
                 for hint in output.previewSuggestions.reversed() {
+                    if case .web = hint, !webPages { continue }
                     guard let item = hint.resolved(in: folder), !items.contains(item) else { continue }
                     items.append(item)
                     if items.count == limit { return items }
